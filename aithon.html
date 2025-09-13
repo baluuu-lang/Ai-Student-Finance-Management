@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Finance Manager</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        input, button {
+            padding: 8px;
+            margin: 5px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .progress-bar {
+            width: 100%;
+            background-color: #ddd;
+            height: 20px;
+            border-radius: 5px;
+        }
+        .progress {
+            height: 100%;
+            background-color: #28a745;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Transactions -->
+        <div class="section">
+            <h2>Add Transaction</h2>
+            <div class="form-group">
+                <input type="text" id="transaction-description" placeholder="Description (e.g., Starbucks coffee)">
+                <input type="number" id="transaction-amount" placeholder="Amount">
+                <button onclick="addTransaction()">Add Transaction</button>
+            </div>
+            <h2>Transactions</h2>
+            <table id="transaction-table">
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Category</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Budgets -->
+        <div class="section">
+            <h2>Budgets</h2>
+            <table id="budget-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Budget</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Goals -->
+        <div class="section">
+            <h2>Add Financial Goal</h2>
+            <div class="form-group">
+                <input type="text" id="goal-name" placeholder="Goal Name">
+                <input type="number" id="goal-target" placeholder="Target Amount">
+                <input type="number" id="goal-current" placeholder="Current Amount">
+                <input type="date" id="goal-deadline" placeholder="Deadline">
+                <button onclick="addGoal()">Add Goal</button>
+            </div>
+            <h2>Goals</h2>
+            <table id="goal-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Target</th>
+                        <th>Current</th>
+                        <th>Progress</th>
+                        <th>Deadline</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Alerts -->
+        <div class="section">
+            <h2>Alerts</h2>
+            <ul id="alert-list"></ul>
+        </div>
+
+        <!-- Predictions -->
+        <div class="section">
+            <h2>Spending Predictions</h2>
+            <table id="prediction-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Predicted Spending</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Fetch and display transactions
+        async function loadTransactions() {
+            const response = await fetch('http://localhost:5000/api/transactions');
+            const transactions = await response.json();
+            const tableBody = document.querySelector('#transaction-table tbody');
+            tableBody.innerHTML = '';
+            transactions.forEach(t => {
+                const row = document.createElement('tr');
+                row.innerHTML = <td>${t.description}</td><td>$${t.amount.toFixed(2)}</td><td>${t.category}</td>;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Add transaction
+        async function addTransaction() {
+            const description = document.getElementById('transaction-description').value;
+            const amount = document.getElementById('transaction-amount').value;
+            await fetch('http://localhost:5000/api/transactions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description, amount })
+            });
+            loadTransactions();
+            loadAlerts(); // Update alerts after adding transaction
+        }
+
+        // Fetch and display budgets
+        async function loadBudgets() {
+            const response = await fetch('http://localhost:5000/api/budgets');
+            const budgets = await response.json();
+            const tableBody = document.querySelector('#budget-table tbody');
+            tableBody.innerHTML = '';
+            for (const [category, amount] of Object.entries(budgets)) {
+                const row = document.createElement('tr');
+                row.innerHTML = <td>${category}</td><td>$${amount.toFixed(2)}</td>;
+                tableBody.appendChild(row);
+            }
+        }
+
+        // Fetch and display goals
+        async function loadGoals() {
+            const response = await fetch('http://localhost:5000/api/goals');
+            const goals = await response.json();
+            const tableBody = document.querySelector('#goal-table tbody');
+            tableBody.innerHTML = '';
+            goals.forEach(g => {
+                const progress = (g.current / g.target * 100).toFixed(2);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${g.name}</td>
+                    <td>$${g.target.toFixed(2)}</td>
+                    <td>$${g.current.toFixed(2)}</td>
+                    <td><div class="progress-bar"><div class="progress" style="width:${progress}%"></div></div></td>
+                    <td>${g.deadline}</td>`;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Add goal
+        async function addGoal() {
+            const name = document.getElementById('goal-name').value;
+            const target = document.getElementById('goal-target').value;
+            const current = document.getElementById('goal-current').value;
+            const deadline = document.getElementById('goal-deadline').value;
+            await fetch('http://localhost:5000/api/goals', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, target, current, deadline })
+            });
+            loadGoals();
+        }
+
+        // Fetch and display alerts
+        async function loadAlerts() {
+            const response = await fetch('http://localhost:5000/api/alerts');
+            const alerts = await response.json();
+            const alertList = document.getElementById('alert-list');
+            alertList.innerHTML = '';
+            alerts.forEach(a => {
+                const li = document.createElement('li');
+                li.textContent = a;
+                alertList.appendChild(li);
+            });
+        }
+
+        // Fetch and display predictions
+        async function loadPredictions() {
+            const response = await fetch('http://localhost:5000/api/predictions');
+            const predictions = await response.json();
+            const tableBody = document.querySelector('#prediction-table tbody');
+            tableBody.innerHTML = '';
+            for (const [category, amount] of Object.entries(predictions)) {
+                const row = document.createElement('tr');
+                row.innerHTML = <td>${category}</td><td>$${amount.toFixed(2)}</td>;
+                tableBody.appendChild(row);
+            }
+        }
+
+        // Initialize dashboard
+        window.onload = () => {
+            loadTransactions();
+            loadBudgets();
+            loadGoals();
+            loadAlerts();
+            loadPredictions();
+        };
+    </script>
+</body>
+</html>
